@@ -134,7 +134,6 @@ jobs:
         with:
           name: gost-binary-amd64
           path: ./go-gost/gost-amd64
-          # Only passed to the later jobs of this run; the release keeps the binaries.
           retention-days: 1
 
       - name: Upload GOST ARM64 artifact
@@ -142,7 +141,6 @@ jobs:
         with:
           name: gost-binary-arm64
           path: ./go-gost/gost-arm64
-          # Only passed to the later jobs of this run; the release keeps the binaries.
           retention-days: 1
 
       - name: Upload GOST AMD64 checksum artifact
@@ -150,7 +148,6 @@ jobs:
         with:
           name: gost-checksum-amd64
           path: ./go-gost/gost-amd64.sha256
-          # Only passed to the later jobs of this run; the release keeps the binaries.
           retention-days: 1
 
       - name: Upload GOST ARM64 checksum artifact
@@ -158,14 +155,11 @@ jobs:
         with:
           name: gost-checksum-arm64
           path: ./go-gost/gost-arm64.sha256
-          # Only passed to the later jobs of this run; the release keeps the binaries.
           retention-days: 1
 
   build-agent-image:
     name: Build & Push Node Agent Image
     needs: [check-version, build-gost]
-    # Only releases: the panel's Docker install command pulls the image
-    # tagged with the release version.
     if: needs.check-version.outputs.is_tag == 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -174,8 +168,6 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      # The image ships the same binaries as the release assets, so the
-      # checksums the panel verifies upgrades against still match.
       - name: Download GOST binaries
         uses: actions/download-artifact@v7
         with:
@@ -320,8 +312,6 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          # Tags and history for the release notes (commits since the
-          # previous release when the changelog has no entry).
           fetch-depth: 0
 
       - name: Download GOST AMD64 binary
@@ -349,7 +339,6 @@ jobs:
           path: ./artifacts/
 
       - name: Prepare release files
-
         run: |
           VERSION="${{ needs.check-version.outputs.version }}"
           OWNER="${{ needs.check-version.outputs.image_owner }}"
@@ -374,8 +363,6 @@ jobs:
           cp panel_install.sh ./artifacts/panel_install.sh
 
           # 替换仓库地址和版本号
-          # Point the installers at this repository's releases, whatever
-          # upstream name the checked-in scripts carry.
           sed -i -E "s|^REPO=\"[^\"]*\"|REPO=\"${REPO}\"|" ./artifacts/install.sh ./artifacts/panel_install.sh
           grep -q "^REPO=\"${REPO}\"" ./artifacts/install.sh && grep -q "^REPO=\"${REPO}\"" ./artifacts/panel_install.sh
           sed -i "s|2.0.7-beta|${VERSION}|g" ./artifacts/install.sh
@@ -425,17 +412,6 @@ jobs:
           gh release upload "${VERSION}" ./artifacts/docker-compose-v6.yml --clobber
 
           echo "✅ Release ${VERSION} 创建完成"
-
-      - name: Notify Telegram Channel
-        continue-on-error: true
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ vars.TELEGRAM_CHANNEL_ID || '@flyx_notify' }}
-        run: |
-          python3 .github/scripts/notify-telegram.py \
-            "${{ needs.check-version.outputs.version }}" \
-            "${{ github.repository }}" \
-            --sha "${{ github.sha }}"
 
   update-release-gost:
     name: Update GOST Binaries in Release
